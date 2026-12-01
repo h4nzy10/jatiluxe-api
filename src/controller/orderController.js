@@ -319,10 +319,15 @@ export async function GetOrderById(req, res) {
   try {
     const [rows] = await pool.execute(
       `SELECT o.id_order, o.order_date, o.total_price, o.order_status,
-              p.payment_status, p.payment_method, d.delivery_status, d.tracking_number
+              p.payment_status, p.payment_method, d.delivery_status, d.tracking_number,
+              da.proof AS proof, da.status AS apply_status
        FROM orders o
        LEFT JOIN payment p ON p.id_order = o.id_order
        LEFT JOIN delivery d ON d.id_order = o.id_order
+       LEFT JOIN delivery_apply da ON da.id_apply = (
+         SELECT id_apply FROM delivery_apply
+         WHERE id_order = o.id_order ORDER BY id_apply DESC LIMIT 1
+       )
        WHERE o.id_order = ? AND o.id_customer = ?`,
       [idOrder, req.user.id],
     );
