@@ -131,10 +131,22 @@ export async function ConfirmDelivery(req, res) {
     }
 
     const proof = req.file.path || req.file.url;
+    // One proof photo per order. The INSERT ... SELECT is atomic, so two
+    // simultaneous submissions cannot both create a delivery_apply row.
     const [result] = await pool.execute(
-      "INSERT INTO delivery_apply (id_seller, id_order, proof) VALUES (?, ?, ?)",
-      [orders[0].id_seller, idOrder, proof],
+      `INSERT INTO delivery_apply (id_seller, id_order, proof)
+       SELECT ?, ?, ? WHERE NOT EXISTS (
+         SELECT 1 FROM delivery_apply WHERE id_order = ?
+       )`,
+      [orders[0].id_seller, idOrder, proof, idOrder],
     );
+
+    if (result.affectedRows === 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Bukti penerimaan untuk pesanan ini sudah dikirim.",
+      });
+    }
 
     return res.status(201).json({
       success: true,
